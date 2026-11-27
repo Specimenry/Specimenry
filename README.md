@@ -16,7 +16,7 @@ No accounts and no mandatory server. Specimens, photos, and field diary trips st
 - **Archive views** — Collection, Wishlist, For Sale, Sold, Traded, Dream Collection, and Draft Carts (each with a clear empty state).
 - **Simple vs Advanced** — field logging with name, photo, place, notes (category optional in Simple); full curation in Advanced.
 - **Field / Outdoor mode** — Settings toggle: high contrast, larger text, and bigger tap targets for sunlight and gloves (persists on this device).
-- **PWA-ready** — install / Add to Home Screen via `manifest.webmanifest`.
+- **PWA-ready** — install / Add to Home Screen via `manifest.webmanifest`; a service worker (`sw.js`) caches the app so it opens offline after the first visit.
 
 ### Field & workflow
 - **Offline dictation** — on-device Whisper (~75 MB first download); badge shows when ready offline.
@@ -24,6 +24,7 @@ No accounts and no mandatory server. Specimens, photos, and field diary trips st
 - **Persisted filters** — last search/filter state restored per device.
 - **Bulk edit** — mass-change country, formation, status, tags; link selected specimens to a trip.
 - **Change log** — local per-specimen history (what/when; optional curator name in Settings).
+- **Find duplicates** — Data → Find Duplicates groups specimens with the same name or first photo; remove copies with undo.
 
 ### Curation & sharing
 - **Drawer labels + QR** — print drawer labels; QR filters back to that drawer.
@@ -75,7 +76,7 @@ Enable only what you need:
 
 ## Tests
 
-Open [`tests/index.html`](tests/index.html) (or `/tests/` when served). Covers formula parsing, provenance matching, and backup serialize/parse — no build step.
+Open [`tests/index.html`](tests/index.html) (or `/tests/` when served). Covers formula parsing, provenance matching, backup serialize/parse, share catalog privacy, CSV export, and duplicate detection — no build step.
 
 Pre-release checklist: [docs/SMOKE.md](docs/SMOKE.md).
 
@@ -88,7 +89,7 @@ Pre-release checklist: [docs/SMOKE.md](docs/SMOKE.md).
 | IndexedDB | Primary specimen + trip storage |
 | Chart.js, Leaflet, PeerJS, PapaParse | Dashboard, maps, P2P, CSV (CDN) |
 
-**Version:** v0.9.0 (2026-07-18) — also shown under About & Privacy in the app.
+**Version:** v0.9.23 (2026-11-28) — also shown under About & Privacy in the app. Keep in sync with `SPECIMENRY_VERSION` in `js/app.js` and `CACHE_VERSION` in `sw.js`.
 
 ## Support
 

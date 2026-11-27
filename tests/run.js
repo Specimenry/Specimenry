@@ -215,6 +215,36 @@
         assert('filename looks dated', /specimenry-backup-\d{4}-\d{2}-\d{2}-\d{4}\.json/.test(SpecimenryBackup.buildFilename()));
     })();
 
+    // --- Duplicate finder ---
+    (function() {
+        if (typeof SpecimenryDuplicates === 'undefined') {
+            assert('SpecimenryDuplicates loaded', false);
+            return;
+        }
+        var photo = 'data:image/jpeg;base64,' + new Array(200).join('AbC');
+        var list = [
+            { id: 'A1', specimen: 'Elrathia kingii', type: 'fossil', updatedAt: 1 },
+            { id: 'A2', specimen: 'elrathia  KINGII', type: 'fossil', updatedAt: 5 },
+            { id: 'B1', specimen: 'Ammonite', type: 'fossil', images: [photo], updatedAt: 2 },
+            { id: 'B2', specimen: 'Ammonite (renamed)', type: 'fossil', images: [photo], updatedAt: 9 },
+            { id: 'C1', specimen: 'Quartz', type: 'mineral' },
+            { id: 'C2', specimen: 'Quartz', type: 'fossil' },
+            { id: 'D1', specimen: 'Megalodon', isCartItem: true },
+            { id: 'D2', specimen: 'Megalodon', isCartItem: true }
+        ];
+        var groups = SpecimenryDuplicates.findGroups(list, []);
+        var keys = groups.map(function(g) { return SpecimenryDuplicates.groupKey(g.map(function(f) { return f.id; })); }).sort();
+        assertEq('dup finds two groups', groups.length, 2);
+        assert('dup matches name case/spacing-insensitive', keys.indexOf('A1|A2') !== -1);
+        assert('dup matches same photo despite rename', keys.indexOf('B1|B2') !== -1);
+        assert('dup ignores same name across types', keys.join(',').indexOf('C1') === -1);
+        assert('dup skips draft-cart items', keys.join(',').indexOf('D1') === -1);
+        var ammo = groups.filter(function(g) { return g[0].id.charAt(0) === 'B'; })[0];
+        assertEq('dup sorts newest edit first', ammo && ammo[0].id, 'B2');
+        var afterIgnore = SpecimenryDuplicates.findGroups(list, ['A1|A2']);
+        assertEq('dup respects ignored groups', afterIgnore.length, 1);
+    })();
+
     summaryEl.textContent = passed + ' passed, ' + failed + ' failed';
     summaryEl.className = failed ? 'fail' : 'pass';
     if (failed) {

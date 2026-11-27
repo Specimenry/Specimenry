@@ -9,7 +9,10 @@ Run once after deploying to [specimenry.online](https://specimenry.online/) (or 
 4. Confirm Backup center shows **Last backup OK**.
 5. About shows version stamp (`Specimenry v…`).
 6. On phone: Add to Home Screen works (PWA manifest).
-5. Mark one specimen sold/traded — uses modal (no browser `prompt`).
+7. Mark one specimen sold/traded — uses modal (no browser `prompt`).
+8. Edit a specimen and save — the count stays the same (no copy created).
+9. Data → Find Duplicates opens and lists nothing on a clean collection.
+10. Reload once, go offline (DevTools → Network → Offline), reload — the app still opens.
 
 ## Phone (Safari iOS or Chrome Android)
 1. Add a specimen outdoors-style (Simple + photo if possible).

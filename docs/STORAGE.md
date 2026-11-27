@@ -44,14 +44,19 @@ Small keys only — not your specimen images:
 | Profile toggles (`settings-*` / `pref-*`) | Museum / shop / storage UI |
 | Draft carts / dream lists (if used) | Lightweight draft state |
 | Cloud / P2P tokens or peer codes | Only if you connected sync |
+| `specimenry_dup_ignored` | Duplicate groups you marked “Not duplicates” |
 
 **Privacy:** Still on-device. Do not put secrets you would not leave in a shared browser.
+
+## Cache Storage (offline app shell)
+
+`sw.js` caches the app's own HTML/CSS/JS/images (`specimenry-shell-*`) and the version-pinned CDN libraries and fonts (`specimenry-cdn-*`) so the installed app opens without signal. **No specimen data is stored here.** App files are fetched network-first, so online visits always get the latest build. Old caches are deleted when `CACHE_VERSION` changes.
 
 ## Optional cloud / P2P (explicit only)
 
 | Channel | What leaves the device |
 |---------|------------------------|
-| **JSON Export / Import** | Full backup (`specimenry-backup` v2): specimens **and** field diary trips — you control where the file goes |
+| **JSON Export / Import** | Full backup (`specimenry-backup` v4): specimens, field diary trips, localities, and lots/groups — you control where the file goes |
 | **Google Drive sync** | Collection snapshot to *your* Drive when you connect and sync |
 | **WebRTC P2P sync** | Direct device-to-device transfer when you share a code / QR |
 

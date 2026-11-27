@@ -5,8 +5,8 @@
 // =========================================================================
 
 // --- CONSTANTS ---
-var SPECIMENRY_VERSION = '0.9.22';
-var SPECIMENRY_BUILD_DATE = '2026-07-19';
+var SPECIMENRY_VERSION = '0.9.23';
+var SPECIMENRY_BUILD_DATE = '2026-11-28';
 
 var CATEGORIES = [
     "Vertebrate",
@@ -1203,6 +1203,15 @@ function fetchExchangeRates() {
             }
         })
         .catch(function(err) { console.error('Failed to fetch exchange rates', err); });
+}
+
+// Offline app shell (sw.js) — lets the installed app open without signal in the field
+if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
+    window.addEventListener('load', function() {
+        navigator.serviceWorker.register('sw.js').catch(function(err) {
+            console.warn('Service worker registration failed:', err);
+        });
+    });
 }
 
 window.addEventListener('DOMContentLoaded', function() {
@@ -5892,6 +5901,7 @@ window.app = {
         var form = document.getElementById('fossil-form');
         document.getElementById('modal-title').innerText = id ? 'Edit Specimen' : 'Add New Specimen';
         form.reset();
+        document.getElementById('fossil-id').value = '';
         currentImages = [];
         window.app.renderImagePreview();
         currentProvenanceDocs = [];
@@ -5908,8 +5918,10 @@ window.app = {
         if (id) {
             var f = fossils.find(function(x) { return x.id === id; });
             if (f) {
+                // Hidden id marks the form as an edit — saveFossil updates instead of adding a copy
+                document.getElementById('fossil-id').value = f.id;
                 document.getElementById('f-specimen').value = f.specimen || '';
-                
+
                 var typeSelect = document.getElementById('f-type-select');
                 if (typeSelect) {
                     typeSelect.value = f.type || 'fossil';
@@ -14166,6 +14178,122 @@ window.app = {
         }
         if (typeof modal.showModal === 'function') modal.showModal();
         else modal.setAttribute('open', '');
+    },
+
+    // --- Duplicate finder ---
+    openDuplicateFinder: function() {
+        var modal = document.getElementById('dup-finder-modal');
+        if (!modal || typeof SpecimenryDuplicates === 'undefined') return;
+        this.renderDuplicateFinder();
+        if (!modal.open) {
+            if (typeof modal.showModal === 'function') modal.showModal();
+            else modal.setAttribute('open', '');
+        }
+    },
+
+    renderDuplicateFinder: function() {
+        var self = this;
+        var listEl = document.getElementById('dup-finder-list');
+        if (!listEl) return;
+        listEl.innerHTML = '<p class="dup-finder-empty">Scanning…</p>';
+
+        getAllFossils().then(function(all) {
+            var groups = SpecimenryDuplicates.findGroups(all, SpecimenryDuplicates.loadIgnored());
+            if (!groups.length) {
+                listEl.innerHTML = '<p class="dup-finder-empty">✅ No duplicates found.</p>';
+                return;
+            }
+
+            var statusOf = function(f) {
+                if (f.isSold) return 'Sold';
+                if (f.isTraded) return 'Traded';
+                if (f.isForSale) return 'For Sale';
+                if (f.isDream) return 'Dream';
+                if (f.isWishlist) return 'Wishlist';
+                return 'Collection';
+            };
+            var dateOf = function(ts) {
+                return ts ? new Date(ts).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+            };
+
+            var html = '<p class="dup-finder-count">' + groups.length + ' possible duplicate group' + (groups.length === 1 ? '' : 's') + '</p>';
+            groups.forEach(function(group, gi) {
+                html += '<div class="dup-finder-group" data-group="' + gi + '">';
+                group.forEach(function(f, fi) {
+                    var img = (Array.isArray(f.images) && typeof f.images[0] === 'string') ? f.images[0] : '';
+                    var place = [f.location, f.country].filter(Boolean).join(', ');
+                    html += '<label class="dup-finder-row">' +
+                        '<input type="checkbox" data-id="' + escapeHtml(f.id) + '"' + (fi > 0 ? ' checked' : '') + '>' +
+                        (img
+                            ? '<img class="dup-finder-thumb" src="' + escapeHtml(img) + '" alt="">'
+                            : '<span class="dup-finder-thumb dup-finder-thumb--none">🪨</span>') +
+                        '<span class="dup-finder-meta">' +
+                            '<strong>' + escapeHtml(f.specimen || 'Unnamed') + '</strong>' +
+                            '<small>' + escapeHtml(f.id) + ' · ' + statusOf(f) + (place ? ' · ' + escapeHtml(place) : '') + '</small>' +
+                            '<small>Edited ' + escapeHtml(dateOf(f.updatedAt)) + (fi === 0 ? ' · <em>newest</em>' : '') + '</small>' +
+                        '</span>' +
+                        '</label>';
+                });
+                html += '<div class="dup-finder-actions">' +
+                    '<button type="button" class="btn-secondary" data-action="ignore">Not duplicates</button>' +
+                    '<button type="button" class="btn-primary" data-action="remove">Remove ticked</button>' +
+                    '</div></div>';
+            });
+            listEl.innerHTML = html;
+
+            Array.prototype.forEach.call(listEl.querySelectorAll('.dup-finder-group'), function(groupEl) {
+                var group = groups[parseInt(groupEl.getAttribute('data-group'), 10)];
+                groupEl.querySelector('[data-action="ignore"]').addEventListener('click', function() {
+                    SpecimenryDuplicates.ignoreGroup(group.map(function(f) { return f.id; }));
+                    self.renderDuplicateFinder();
+                });
+                groupEl.querySelector('[data-action="remove"]').addEventListener('click', function() {
+                    var ids = Array.prototype.filter.call(groupEl.querySelectorAll('input[type="checkbox"]'), function(c) {
+                        return c.checked;
+                    }).map(function(c) { return c.getAttribute('data-id'); });
+                    self.removeDuplicateSpecimens(group, ids);
+                });
+            });
+        }).catch(function(err) {
+            listEl.innerHTML = '<p class="dup-finder-empty">Could not scan the collection.</p>';
+            if (typeof reportAppError === 'function') reportAppError(err, 'Find duplicates', { type: 'error' });
+        });
+    },
+
+    removeDuplicateSpecimens: function(group, ids) {
+        var self = this;
+        if (!ids.length) {
+            self.showToast('Tick the copies you want to remove.', 'warning');
+            return;
+        }
+        if (ids.length === group.length) {
+            self.showToast('Keep at least one — untick the specimen you want to keep.', 'warning');
+            return;
+        }
+        // The confirm sheet must sit above the modal dialog's top layer
+        var modal = document.getElementById('dup-finder-modal');
+        if (modal && modal.open) modal.close();
+        self.confirmAction({
+            title: 'Remove ' + ids.length + ' duplicate' + (ids.length === 1 ? '' : 's') + '?',
+            message: 'The ticked copies are deleted. You can undo briefly afterwards.',
+            confirmLabel: 'Remove',
+            destructive: true
+        }).then(function(ok) {
+            if (!ok) {
+                self.openDuplicateFinder();
+                return;
+            }
+            var snapshots = group.filter(function(f) { return ids.indexOf(f.id) !== -1; }).map(function(f) {
+                try { return JSON.parse(JSON.stringify(f)); } catch (e) { return f; }
+            });
+            deleteMultipleFossils(ids).then(function() {
+                ids.forEach(function(id) { selectedFossils.delete(id); });
+                self.updateMassDeleteButton();
+                self.renderFossils();
+                self.offerUndoDelete(snapshots, ids.length + ' duplicate' + (ids.length === 1 ? '' : 's') + ' removed.');
+                self.openDuplicateFinder();
+            });
+        });
     },
 
     refreshBackupCenterStats: function() {
