@@ -4,7 +4,7 @@
 // Specimen data is NOT handled here — it lives in IndexedDB (see db.js).
 // Bump CACHE_VERSION on release so old shells are cleaned up.
 // =========================================================================
-var CACHE_VERSION = 'v0.9.23';
+var CACHE_VERSION = 'v0.9.24';
 var SHELL_CACHE = 'specimenry-shell-' + CACHE_VERSION;
 var CDN_CACHE = 'specimenry-cdn-' + CACHE_VERSION;
 
@@ -90,21 +90,27 @@ function networkWithTimeout(request) {
 }
 
 // Same-origin: network-first so online users always get the latest build.
+// Only the page itself falls back to cache on a slow network. Scripts and
+// styles wait for the network (cache only when offline), so a fresh page is
+// never paired with a stale app.js — that left new buttons without handlers.
 function handleSameOrigin(event) {
     var request = event.request;
     var isNavigation = request.mode === 'navigate';
-    return networkWithTimeout(request).then(function(res) {
+    var fetchPromise = isNavigation ? networkWithTimeout(request) : fetch(request);
+    return fetchPromise.then(function(res) {
         if (res && res.ok) {
             var copy = res.clone();
+            // Store assets under their plain path (index.html adds ?v=<version>)
+            var key = isNavigation ? 'index.html' : request.url.split('?')[0];
             event.waitUntil(caches.open(SHELL_CACHE).then(function(cache) {
-                return cache.put(isNavigation ? 'index.html' : request, copy);
+                return cache.put(key, copy);
             }));
         }
         return res;
     }).catch(function() {
         // Navigations (incl. ?connect= / #catalog= deep links) all map to the shell
         var lookup = isNavigation ? 'index.html' : request;
-        return caches.match(lookup, { ignoreSearch: isNavigation }).then(function(hit) {
+        return caches.match(lookup, { ignoreSearch: true }).then(function(hit) {
             if (hit) return hit;
             return Response.error();
         });

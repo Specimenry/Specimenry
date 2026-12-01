@@ -5,8 +5,8 @@
 // =========================================================================
 
 // --- CONSTANTS ---
-var SPECIMENRY_VERSION = '0.9.23';
-var SPECIMENRY_BUILD_DATE = '2026-11-28';
+var SPECIMENRY_VERSION = '0.9.24';
+var SPECIMENRY_BUILD_DATE = '2026-12-01';
 
 var CATEGORIES = [
     "Vertebrate",
@@ -2374,19 +2374,7 @@ window.app = {
             if (icon) icon.innerHTML = '<circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>';
         }
 
-        if (leafletMapInstance && leafletActiveTileLayer) {
-            leafletMapInstance.removeLayer(leafletActiveTileLayer);
-            var isDarkNow = document.documentElement.getAttribute('data-theme') === 'dark';
-            var newTileUrl = isDarkNow ? 
-                'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png' :
-                'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-            var attribution = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
-            leafletActiveTileLayer = L.tileLayer(newTileUrl, {
-                attribution: attribution,
-                maxZoom: 20
-            });
-            leafletActiveTileLayer.addTo(leafletMapInstance);
-        }
+        // Fossil map tiles darken via CSS ([data-theme="dark"] .leaflet-tile-pane) — no layer swap needed
     },
 
     // --- Lightbox ---
@@ -5312,11 +5300,10 @@ window.app = {
         if (!container) return;
 
         if (!leafletMapInstance) {
-            var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-            var tileUrl = isDark ? 
-                'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png' :
-                'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-            var attribution = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
+            // OpenStreetMap's own tiles: no API key (CARTO basemaps now require one).
+            // Dark mode is a CSS filter on the tile pane, so one layer serves both themes.
+            var tileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+            var attribution = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
             leafletMapInstance = L.map('fossil-map-container', {
                 center: [20, 0],
@@ -5328,7 +5315,7 @@ window.app = {
 
             leafletActiveTileLayer = L.tileLayer(tileUrl, {
                 attribution: attribution,
-                maxZoom: 20
+                maxZoom: 19
             });
             leafletActiveTileLayer.addTo(leafletMapInstance);
 

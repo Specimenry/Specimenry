@@ -10156,6 +10156,11 @@ body.privacy-hide-prices #btn-hide-prices-mobile.is-active {
     font-size: 0.8rem;
     font-weight: 600;
 }
+/* Fossil map: OpenStreetMap tiles are light-only, so darken them in dark mode */
+[data-theme="dark"] #fossil-map-container .leaflet-tile-pane {
+    filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88) saturate(0.6);
+}
+
 /* Duplicate finder (reuses the backup-center dialog shell) */
 .dup-finder-modal {
     max-width: 600px;
