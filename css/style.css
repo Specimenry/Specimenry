@@ -10974,3 +10974,463 @@ body.field-outdoor[data-theme="dark"] {
 }
 
 
+
+/* =========================================================================
+   TIME MAP — printed time-travel scroll (js/lib/timemap.js)
+   Modelled on the paper time map in "Chased by Sea Monsters": dusty mauve
+   paper, rose-brown border with full-digit ages, white paper rolls, a thin
+   meandering dark-red line and white egg-shaped vignettes.
+   The scroll is a physical "object", so its inks stay fixed in both themes.
+   ========================================================================= */
+.tm-wrap {
+    --tm-ink: #3a2c2b;
+    --tm-ink-soft: #5f4d4c;
+    --tm-red: #9e1c1c;
+    --tm-paper: #c6bbba;
+    --tm-paper-deep: #9a8b8c;
+    --tm-edge: #8e5d61;
+    --tm-oval: #f4f1ec;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.tm-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+.tm-header h2 {
+    margin: 0;
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: 1.4rem;
+}
+.tm-header p {
+    margin: 0.2rem 0 0;
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+}
+.tm-stats {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+.tm-chips {
+    display: flex;
+    gap: 0.35rem;
+    overflow-x: auto;
+    padding-bottom: 0.25rem;
+    scrollbar-width: thin;
+}
+.tm-chip {
+    flex-shrink: 0;
+    border: 1px solid var(--border-color);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    border-radius: 999px;
+    padding: 0.3rem 0.7rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.tm-chip span {
+    display: inline-block;
+    margin-left: 0.2rem;
+    padding: 0 0.4rem;
+    border-radius: 999px;
+    background: var(--tm-red);
+    color: #fff;
+    font-size: 0.68rem;
+}
+.tm-chip--empty {
+    color: var(--text-secondary);
+    opacity: 0.75;
+}
+.tm-chip:hover {
+    background: var(--bg-warm);
+}
+
+/* Scroll with white paper rolls either side */
+.tm-scroll {
+    display: flex;
+    align-items: stretch;
+    padding: 0 6px;
+    filter: drop-shadow(0 8px 14px rgba(30, 20, 20, 0.28));
+}
+.tm-roller {
+    flex: 0 0 26px;
+    position: relative;
+    z-index: 2;
+    margin: -14px 0;
+    border-radius: 13px / 9px;
+    background: linear-gradient(90deg, #b9b6b0 0%, #f2f0ea 22%, #ffffff 42%, #e9e6df 64%, #a9a59d 100%);
+}
+/* Hollow roll ends */
+.tm-roller::before,
+.tm-roller::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 14px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at center, #4a4540 0 38%, #8d8981 40% 52%, #e6e3dc 56% 100%);
+}
+.tm-roller::before { top: 0; }
+.tm-roller::after { bottom: 0; }
+.tm-roller--left { margin-right: -8px; }
+.tm-roller--right { margin-left: -8px; }
+
+.tm-viewport {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    cursor: grab;
+    scrollbar-color: var(--tm-edge) var(--tm-paper);
+    -webkit-overflow-scrolling: touch;
+}
+.tm-viewport.tm-dragging {
+    cursor: grabbing;
+    user-select: none;
+}
+.tm-viewport:focus-visible {
+    outline: 2px solid var(--tm-red);
+    outline-offset: 2px;
+}
+.tm-parchment {
+    position: relative;
+    color: var(--tm-ink);
+    background-color: var(--tm-paper);
+    /* Mottled print texture + faint globe grid, like the TV scroll's backdrop */
+    background-image:
+        radial-gradient(ellipse 260px 120px at 10% 35%, rgba(70, 55, 58, 0.22), transparent 70%),
+        radial-gradient(ellipse 340px 150px at 38% 70%, rgba(85, 66, 70, 0.20), transparent 70%),
+        radial-gradient(ellipse 220px 110px at 63% 28%, rgba(255, 255, 255, 0.22), transparent 70%),
+        radial-gradient(ellipse 300px 140px at 86% 66%, rgba(70, 55, 58, 0.20), transparent 70%),
+        radial-gradient(ellipse 160px 90px at 24% 82%, rgba(255, 255, 255, 0.16), transparent 70%),
+        radial-gradient(ellipse 200px 100px at 72% 12%, rgba(60, 45, 48, 0.16), transparent 70%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='420'%3E%3Cg fill='none' stroke='%23584a4b' stroke-opacity='0.1' stroke-width='1'%3E%3Ccircle cx='260' cy='210' r='170'/%3E%3Cellipse cx='260' cy='210' rx='85' ry='170'/%3E%3Cellipse cx='260' cy='210' rx='170' ry='60'/%3E%3Cpath d='M90 210h340M260 40v340'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 1500px 100%, 1900px 100%, 1300px 100%, 1700px 100%, 1100px 100%, 1450px 100%, 520px 100%;
+    box-shadow: inset 0 0 50px rgba(60, 40, 45, 0.35);
+}
+
+/* Rose-brown printed border */
+.tm-edge {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 30px;
+    z-index: 0;
+    pointer-events: none;
+    background:
+        repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.05) 0 2px, transparent 2px 7px),
+        linear-gradient(180deg, #7b4c50, var(--tm-edge) 45%, #a3767a);
+}
+.tm-edge--top {
+    top: 0;
+    height: 12px;
+    background: linear-gradient(180deg, #7b4c50, var(--tm-edge));
+}
+.tm-edge--bottom {
+    bottom: 0;
+    background: linear-gradient(0deg, #6f4246, var(--tm-edge) 55%, #a3767a);
+}
+
+/* Period columns */
+.tm-period {
+    position: absolute;
+    top: 12px;
+    bottom: 30px;
+    border-left: 1px dashed rgba(58, 44, 43, 0.28);
+    pointer-events: none;
+}
+.tm-period--alt {
+    background: rgba(255, 255, 255, 0.04);
+}
+.tm-era-precambrian {
+    background: linear-gradient(90deg, transparent, rgba(50, 35, 38, 0.2));
+}
+.tm-period-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.5rem;
+    padding: 0.55rem 0.75rem 0;
+}
+.tm-period-name {
+    font-family: 'Playfair Display', Georgia, serif;
+    font-style: italic;
+    font-weight: 700;
+    font-size: 1rem;
+    letter-spacing: 0.03em;
+    opacity: 0.82;
+}
+.tm-period-range {
+    font-size: 0.64rem;
+    color: var(--tm-ink-soft);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+/* White egg-shaped vignette holding a globe */
+.tm-globe {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 58px;
+    height: 42px;
+    border-radius: 50% 50% 48% 52% / 56% 56% 44% 44%;
+    background: radial-gradient(ellipse at 45% 40%, #ffffff, var(--tm-oval) 60%, #ddd8d0);
+    box-shadow: 0 1px 3px rgba(40, 25, 28, 0.35);
+}
+.tm-globe svg {
+    width: 44px;
+    height: 36px;
+}
+
+/* Full-digit ages in outlined numerals along the bottom border */
+.tm-boundary {
+    position: absolute;
+    bottom: 6px;
+    transform: translateX(-50%);
+    font-family: 'Outfit', 'Inter', sans-serif;
+    font-size: 0.82rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    color: transparent;
+    -webkit-text-stroke: 1px rgba(255, 255, 255, 0.92);
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 1;
+}
+@supports not (-webkit-text-stroke: 1px white) {
+    .tm-boundary { color: rgba(255, 255, 255, 0.9); }
+}
+.tm-boundary--end {
+    transform: translateX(-100%);
+}
+
+/* The meandering dark-red time line */
+.tm-line {
+    position: absolute;
+    left: 0;
+    overflow: visible;
+    pointer-events: none;
+}
+.tm-line path {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.tm-line-red {
+    stroke: var(--tm-red);
+    stroke-width: 3.2;
+}
+.tm-line-shadow {
+    stroke: rgba(50, 10, 10, 0.35);
+    stroke-width: 3.2;
+}
+.tm-line-dots {
+    stroke: rgba(58, 44, 43, 0.55);
+    stroke-width: 1.2;
+    stroke-dasharray: 1.5 5;
+}
+
+.tm-extinction {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    z-index: 1;
+}
+.tm-extinction-mark {
+    width: 18px;
+    height: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #2e2122;
+    color: #f1e3e3;
+    font-size: 0.65rem;
+    font-weight: 800;
+    border: 2px solid var(--tm-oval);
+}
+.tm-extinction-label {
+    position: absolute;
+    top: 36px;
+    font-size: 0.6rem;
+    font-style: italic;
+    font-weight: 600;
+    color: #6e1414;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.tm-today,
+.tm-origin {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.15rem;
+    font-family: 'Playfair Display', Georgia, serif;
+    font-weight: 700;
+    font-style: italic;
+    font-size: 0.85rem;
+    pointer-events: none;
+}
+.tm-skyline {
+    width: 120px;
+    height: 70px;
+}
+.tm-origin span {
+    font-size: 0.72rem;
+    text-align: center;
+    line-height: 1.2;
+}
+
+/* Specimen pins: white egg vignette printed on the paper, stem to the line */
+.tm-stem {
+    position: absolute;
+    width: 0;
+    border-left: 1.2px solid rgba(58, 44, 43, 0.5);
+    pointer-events: none;
+}
+.tm-stem::after {
+    content: '';
+    position: absolute;
+    left: -4px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--tm-ink);
+}
+.tm-stem--above::after { bottom: -3px; }
+.tm-stem--below::after { top: -3px; }
+
+.tm-pin {
+    position: absolute;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.2rem;
+    width: 100px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--tm-ink);
+    cursor: pointer;
+    z-index: 1;
+    font: inherit;
+}
+.tm-pin:hover,
+.tm-pin:focus-visible {
+    z-index: 3;
+}
+.tm-pin-face {
+    width: 84px;
+    height: 60px;
+    border-radius: 50% 50% 48% 52% / 56% 56% 44% 44%;
+    overflow: hidden;
+    background: radial-gradient(ellipse at 45% 40%, #ffffff, var(--tm-oval) 60%, #ddd8d0);
+    box-shadow: 0 1px 4px rgba(40, 25, 28, 0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+/* Photo fades into the white oval, as if printed on the scroll */
+.tm-pin-face img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: sepia(0.3) saturate(0.85);
+    -webkit-mask-image: radial-gradient(ellipse at center, #000 52%, transparent 74%);
+    mask-image: radial-gradient(ellipse at center, #000 52%, transparent 74%);
+}
+.tm-pin-icon {
+    font-size: 1.6rem;
+    filter: sepia(0.5) saturate(0.7);
+}
+.tm-pin--approx .tm-pin-face {
+    box-shadow: 0 1px 4px rgba(40, 25, 28, 0.4), 0 0 0 1.5px rgba(58, 44, 43, 0.55);
+    outline: 1.5px dashed rgba(58, 44, 43, 0.6);
+    outline-offset: 2px;
+}
+.tm-pin:hover .tm-pin-face,
+.tm-pin:focus-visible .tm-pin-face {
+    transform: scale(1.1);
+    box-shadow: 0 2px 8px rgba(40, 25, 28, 0.5), 0 0 0 2px var(--tm-red);
+}
+.tm-pin:focus-visible {
+    outline: none;
+}
+.tm-pin-label {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    max-width: 100px;
+    line-height: 1.15;
+    text-shadow: 0 0 3px var(--tm-paper), 0 0 6px var(--tm-paper);
+}
+.tm-pin-label em {
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: 0.74rem;
+    font-weight: 700;
+    max-width: 96px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.tm-pin-label small {
+    font-size: 0.62rem;
+    font-weight: 600;
+    color: var(--tm-ink-soft);
+}
+
+.tm-empty,
+.tm-legend {
+    margin: 0.25rem 0 0;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+}
+.tm-legend span {
+    display: inline-block;
+    vertical-align: middle;
+}
+.tm-legend-solid,
+.tm-legend-dashed {
+    width: 16px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--tm-oval);
+    box-shadow: 0 0 0 1px rgba(58, 44, 43, 0.5);
+}
+.tm-legend-dashed {
+    outline: 1.5px dashed rgba(120, 100, 100, 0.9);
+    outline-offset: 2px;
+}
+.tm-legend-x {
+    width: 16px;
+    height: 16px;
+    line-height: 16px;
+    text-align: center;
+    border-radius: 50%;
+    background: #2e2122;
+    color: #f1e3e3;
+    font-size: 0.55rem;
+    font-weight: 800;
+}
+
+@media (max-width: 600px) {
+    .tm-roller { flex-basis: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .tm-pin-face { transition: none; }
+}

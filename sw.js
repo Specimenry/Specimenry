@@ -33,6 +33,7 @@ var SHELL_FILES = [
     'js/lib/qr.js',
     'js/lib/backup.js',
     'js/lib/duplicates.js',
+    'js/lib/timemap.js',
     'img/favicon.png',
     'img/logo.png',
     'img/logo_flat.png',

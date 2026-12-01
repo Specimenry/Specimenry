@@ -245,6 +245,41 @@
         assertEq('dup respects ignored groups', afterIgnore.length, 1);
     })();
 
+    // --- Time map ---
+    (function() {
+        if (typeof SpecimenryTimeMap === 'undefined') {
+            assert('SpecimenryTimeMap loaded', false);
+            return;
+        }
+        var TM = SpecimenryTimeMap;
+        var exact = TM.resolveAge({ ageMa: 68, geologicalPeriod: 'Cretaceous' });
+        assert('timemap prefers exact ageMa', exact && exact.age === 68 && exact.approx === false);
+        var mid = TM.resolveAge({ ageMa: 0, geologicalPeriod: 'Jurassic' });
+        assert('timemap falls back to period midpoint', mid && mid.approx === true && mid.age > 145 && mid.age < 201.4);
+        assert('timemap places Proterozoic', !!TM.resolveAge({ geologicalPeriod: 'Proterozoic' }));
+        assert('timemap skips specimen with no age/period', TM.resolveAge({ specimen: 'x' }) === null);
+
+        assert('timemap x increases with age', TM.xForAge(1) < TM.xForAge(100) && TM.xForAge(100) < TM.xForAge(400));
+        assert('timemap boundary is continuous', Math.abs(TM.xForAge(66) - TM.xForAge(66.0001)) < 1);
+
+        var many = [];
+        for (var i = 0; i < 6; i++) many.push({ id: 'K' + i, specimen: 'Ammonite ' + i, geologicalPeriod: 'Cretaceous' });
+        many.push({ id: 'W', specimen: 'Wanted', geologicalPeriod: 'Cretaceous', isWishlist: true });
+        many.push({ id: 'M', specimen: 'Quartz', type: 'mineral', ageMa: 100 });
+        many.push({ id: 'U', specimen: 'Mystery' });
+        var lay = TM.layout(many);
+        assertEq('timemap shows only owned fossils', lay.pins.length, 6);
+        assertEq('timemap counts unplaced', lay.unplaced, 1);
+        var lanes = {};
+        lay.pins.forEach(function(p) { lanes[p.side + p.level] = true; });
+        assertEq('timemap spreads same-age pins over lanes', Object.keys(lanes).length, 6);
+
+        assertEq('timemap formats Ma', TM.formatAge(66), '66 Ma');
+        assertEq('timemap formats Ga', TM.formatAge(4600), '4.6 Ga');
+        var html = TM.render([{ id: 'X', specimen: '<b>T. rex</b>', ageMa: 67 }]);
+        assert('timemap render escapes names', html.indexOf('<b>T. rex') === -1 && html.indexOf('&lt;b&gt;') !== -1);
+    })();
+
     summaryEl.textContent = passed + ' passed, ' + failed + ' failed';
     summaryEl.className = failed ? 'fail' : 'pass';
     if (failed) {

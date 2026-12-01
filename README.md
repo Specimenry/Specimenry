@@ -30,6 +30,7 @@ No accounts and no mandatory server. Specimens, photos, and field diary trips st
 - **Drawer labels + QR** — print drawer labels; QR filters back to that drawer.
 - **Shareable catalog** — privacy-safe HTML export and optional share link (metadata; no private prices/docs).
 - **Dashboard** — charts, map, stratigraphy, portfolio, and more.
+- **Time Map** — Dashboard → Time Map: a parchment scroll with a red time line from today back to the Precambrian; your fossils are pinned at their age (or period midpoint), with mass extinctions marked.
 - **Import / export** — full JSON backup (specimens + trips); CSV import for spreadsheets.
 - **HEIC support** — iPhone photos converted client-side (best over `https://` or localhost).
 

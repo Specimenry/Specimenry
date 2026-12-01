@@ -1150,6 +1150,7 @@ var isDeepDiveOpen = false;
 var activeDeepDiveFossilId = null;
 var isScoreboardOpen = false;
 var isChronoChartOpen = false;
+var isTimeMapOpen = false;
 var isPortfolioOpen = false;
 var isPhylogenyOpen = false;
 var portfolioSortField = 'specimen';
@@ -4232,6 +4233,7 @@ window.app = {
 
     hideNewVisualContainers: function(exceptId) {
         isChronoChartOpen = exceptId === 'chrono' ? isChronoChartOpen : false;
+        isTimeMapOpen = exceptId === 'timemap' ? isTimeMapOpen : false;
         isPortfolioOpen = exceptId === 'portfolio' ? isPortfolioOpen : false;
         isPhylogenyOpen = exceptId === 'phylogeny' ? isPhylogenyOpen : false;
         isFossilMapOpen = exceptId === 'map' ? isFossilMapOpen : false;
@@ -4240,7 +4242,7 @@ window.app = {
         isEarthHistoryOpen = exceptId === 'earth' ? isEarthHistoryOpen : false;
         isDataInsightsOpen = exceptId === 'data' ? isDataInsightsOpen : false;
 
-        var anyOpen = isChronoChartOpen || isPortfolioOpen || isPhylogenyOpen || 
+        var anyOpen = isChronoChartOpen || isTimeMapOpen || isPortfolioOpen || isPhylogenyOpen ||
                       isFossilMapOpen || isScoreboardOpen || isTreemapOpen || 
                       isEarthHistoryOpen || isDataInsightsOpen;
 
@@ -4256,6 +4258,7 @@ window.app = {
 
         var buttons = [
             { id: 'btn-toggle-chrono-chart', active: isChronoChartOpen },
+            { id: 'btn-toggle-timemap', active: isTimeMapOpen },
             { id: 'btn-toggle-portfolio', active: isPortfolioOpen },
             { id: 'btn-toggle-phylogeny', active: isPhylogenyOpen },
             { id: 'btn-toggle-map', active: isFossilMapOpen },
@@ -4274,6 +4277,7 @@ window.app = {
 
         var containers = [
             { id: 'chrono-chart-container', active: isChronoChartOpen },
+            { id: 'timemap-container', active: isTimeMapOpen },
             { id: 'portfolio-container', active: isPortfolioOpen },
             { id: 'phylogeny-container', active: isPhylogenyOpen },
             { id: 'fossil-map-container', active: isFossilMapOpen },
@@ -4308,6 +4312,34 @@ window.app = {
         if (isStatsOpen) {
             window.app.renderFossils();
         }
+    },
+
+    toggleTimeMap: function() {
+        isTimeMapOpen = !isTimeMapOpen;
+        window.app.hideNewVisualContainers('timemap');
+
+        var btnCharts = document.getElementById('btn-toggle-charts');
+        var chartsContainer = document.getElementById('stats-charts-container');
+
+        if (isTimeMapOpen) {
+            window.app.renderTimeMap();
+        } else {
+            if (btnCharts) btnCharts.classList.add('active');
+            if (chartsContainer) chartsContainer.style.display = 'flex';
+        }
+
+        if (isStatsOpen) {
+            window.app.renderFossils();
+        }
+    },
+
+    renderTimeMap: function() {
+        var container = document.getElementById('timemap-container');
+        if (!container || typeof SpecimenryTimeMap === 'undefined') return;
+        container.innerHTML = SpecimenryTimeMap.render(fossils);
+        SpecimenryTimeMap.bind(container, function(id) {
+            window.app.openLightbox(id, 0);
+        });
     },
 
     togglePortfolio: function() {
@@ -11331,21 +11363,26 @@ window.app = {
             var btnTreemap = document.getElementById('btn-toggle-treemap');
             var btnEarthHistory = document.getElementById('btn-toggle-earth-history');
             var btnChronoChart = document.getElementById('btn-toggle-chrono-chart');
+            var btnTimeMap = document.getElementById('btn-toggle-timemap');
             var btnMap = document.getElementById('btn-toggle-map');
 
             if (isMineralFilter) {
                 if (btnTreemap) btnTreemap.style.display = 'none';
                 if (btnEarthHistory) btnEarthHistory.style.display = 'none';
                 if (btnChronoChart) btnChronoChart.style.display = 'none';
+                if (btnTimeMap) btnTimeMap.style.display = 'none';
                 if (btnMap) {
                     btnMap.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg> Specimen Map';
                 }
                 
                 // If one of the hidden tabs is currently active, reset to charts dashboard
-                if (isTreemapOpen || isEarthHistoryOpen || isChronoChartOpen) {
+                if (isTreemapOpen || isEarthHistoryOpen || isChronoChartOpen || isTimeMapOpen) {
                     isTreemapOpen = false;
                     isEarthHistoryOpen = false;
                     isChronoChartOpen = false;
+                    isTimeMapOpen = false;
+                    var timeMapCont = document.getElementById('timemap-container');
+                    if (timeMapCont) timeMapCont.style.display = 'none';
                     
                     var chartsBtn = document.getElementById('btn-toggle-charts');
                     if (chartsBtn) {
@@ -11368,6 +11405,7 @@ window.app = {
                 if (btnTreemap) btnTreemap.style.display = '';
                 if (btnEarthHistory) btnEarthHistory.style.display = '';
                 if (btnChronoChart) btnChronoChart.style.display = '';
+                if (btnTimeMap) btnTimeMap.style.display = '';
                 if (btnMap) {
                     btnMap.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg> Fossil Map';
                 }
