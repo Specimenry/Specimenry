@@ -90,7 +90,7 @@ Pre-release checklist: [docs/SMOKE.md](docs/SMOKE.md).
 | IndexedDB | Primary specimen + trip storage |
 | Chart.js, Leaflet, PeerJS, PapaParse | Dashboard, maps, P2P, CSV (CDN) |
 
-**Version:** v0.9.24 (2026-12-01) — also shown under About & Privacy in the app. On release, bump it together in: `SPECIMENRY_VERSION` (`js/app.js`), `CACHE_VERSION` (`sw.js`), and the `?v=` on every local CSS/JS link in `index.html` (so browsers never mix a new page with an old cached script).
+**Version:** v0.9.25 (2026-12-01) — also shown under About & Privacy in the app. On release, bump it together in: `SPECIMENRY_VERSION` (`js/app.js`), `CACHE_VERSION` (`sw.js`), and the `?v=` on every local CSS/JS link in `index.html` (so browsers never mix a new page with an old cached script).
 
 ## Support
 

@@ -5,7 +5,7 @@
 // =========================================================================
 
 // --- CONSTANTS ---
-var SPECIMENRY_VERSION = '0.9.24';
+var SPECIMENRY_VERSION = '0.9.25';
 var SPECIMENRY_BUILD_DATE = '2026-12-01';
 
 var CATEGORIES = [

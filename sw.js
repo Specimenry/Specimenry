@@ -4,7 +4,7 @@
 // Specimen data is NOT handled here — it lives in IndexedDB (see db.js).
 // Bump CACHE_VERSION on release so old shells are cleaned up.
 // =========================================================================
-var CACHE_VERSION = 'v0.9.24';
+var CACHE_VERSION = 'v0.9.25';
 var SHELL_CACHE = 'specimenry-shell-' + CACHE_VERSION;
 var CDN_CACHE = 'specimenry-cdn-' + CACHE_VERSION;
 

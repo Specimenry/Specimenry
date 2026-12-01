@@ -48,16 +48,21 @@ var SpecimenryTimeMap = (function() {
     var LEVEL = 122;       // vertical distance between lanes
     var LINE_GAP = 26;     // gap between the red line and the nearest pin above it
     var LINE_GAP_BELOW = 58; // below the line: clear the boundary + extinction labels
+    var LANES_TARGET = 6;  // crowded periods widen until pins fit in ~6 lanes
+    var PIN_GAP = PIN_W / LANES_TARGET; // min spacing along the line between neighbours
+    var SEG_MARGIN = 50;   // keep pins off the period boundaries
 
-    function segWidth(seg) {
-        if (seg.name === 'Precambrian') return 360;
-        return Math.round(200 + (seg.end - seg.start) * 2.6);
+    function segWidth(seg, count) {
+        var base = seg.name === 'Precambrian' ? 360 : Math.round(200 + (seg.end - seg.start) * 2.6);
+        // Widen periods that hold many specimens so their pins don't pile up
+        var needed = Math.ceil((count || 0) * PIN_GAP + 2 * SEG_MARGIN);
+        return Math.max(base, needed);
     }
 
-    function buildScale() {
+    function buildScale(counts) {
         var x = LEAD;
         var segs = SEGMENTS.map(function(s) {
-            var w = segWidth(s);
+            var w = segWidth(s, counts && counts[s.name]);
             var out = { name: s.name, start: s.start, end: s.end, era: s.era, x: x, width: w };
             x += w;
             return out;
@@ -65,10 +70,11 @@ var SpecimenryTimeMap = (function() {
         return { segments: segs, width: x + TAIL };
     }
 
+    // Default scale (no specimens); render() builds one sized to the collection
     var SCALE = buildScale();
 
-    function xForAge(age) {
-        var segs = SCALE.segments;
+    function xForAge(age, scale) {
+        var segs = (scale || SCALE).segments;
         if (!(age > 0)) return LEAD;
         for (var i = 0; i < segs.length; i++) {
             var s = segs[i];
@@ -108,17 +114,47 @@ var SpecimenryTimeMap = (function() {
     }
 
     /**
-     * Place pins: sort by x, then greedily fill lanes nearest the line first,
-     * alternating above (even lanes) and below (odd lanes).
+     * Within one period, keep age order but nudge neighbours apart to at least
+     * PIN_GAP, staying inside the period (its width was sized to fit them).
+     */
+    function spreadInSegment(pins, seg) {
+        if (!pins.length) return;
+        var lo = seg.x + SEG_MARGIN;
+        var hi = seg.x + seg.width - SEG_MARGIN;
+        pins.sort(function(a, b) {
+            return a.x - b.x || String(a.fossil.specimen || '').localeCompare(String(b.fossil.specimen || ''));
+        });
+        var i;
+        for (i = 0; i < pins.length; i++) {
+            pins[i].x = Math.max(pins[i].x, lo, i ? pins[i - 1].x + PIN_GAP : lo);
+        }
+        for (i = pins.length - 1; i >= 0; i--) {
+            pins[i].x = Math.min(pins[i].x, i < pins.length - 1 ? pins[i + 1].x - PIN_GAP : hi);
+        }
+    }
+
+    /**
+     * Place pins: size the scale to the collection, spread crowded periods,
+     * then greedily fill lanes nearest the line first, alternating above
+     * (even lanes) and below (odd lanes).
      */
     function layout(list) {
         var placed = [];
         var unplaced = 0;
+        var counts = {};
         (list || []).forEach(function(f) {
             if (!isOwnedFossil(f)) return;
             var a = resolveAge(f);
             if (!a) { unplaced++; return; }
-            placed.push({ fossil: f, age: a.age, approx: a.approx, x: xForAge(a.age), segment: segmentForAge(a.age) });
+            var seg = segmentForAge(a.age);
+            counts[seg] = (counts[seg] || 0) + 1;
+            placed.push({ fossil: f, age: a.age, approx: a.approx, segment: seg });
+        });
+
+        var scale = buildScale(counts);
+        placed.forEach(function(p) { p.x = xForAge(p.age, scale); });
+        scale.segments.forEach(function(seg) {
+            spreadInSegment(placed.filter(function(p) { return p.segment === seg.name; }), seg);
         });
         placed.sort(function(a, b) { return a.x - b.x; });
 
@@ -143,7 +179,7 @@ var SpecimenryTimeMap = (function() {
             if (p.side === 'above') above = Math.max(above, p.level + 1);
             else below = Math.max(below, p.level + 1);
         });
-        return { pins: placed, unplaced: unplaced, levelsAbove: above, levelsBelow: below };
+        return { pins: placed, unplaced: unplaced, levelsAbove: above, levelsBelow: below, scale: scale, counts: counts };
     }
 
     // --- Rendering ---------------------------------------------------------
@@ -213,6 +249,84 @@ var SpecimenryTimeMap = (function() {
             '</svg></span>';
     }
 
+    // --- Thumbnails ----------------------------------------------------------
+    // Specimen photos are full-size data URLs (often 0.5 MB+, 1600px+). Putting
+    // ~200 of them in a scrolling map made the browser decode them while
+    // scrolling. Instead each pin gets a small pre-faded thumbnail, made once,
+    // lazily, and kept in memory for the session.
+    var THUMB_W = 168;             // 2x the 84x60 oval, for sharp retina
+    var THUMB_H = 120;
+    var THUMBS = {};               // key -> small data URL
+    var lastSources = {};          // key -> full-size source, for pins in the last render
+    var thumbQueue = [];
+    var thumbBusy = false;
+
+    function thumbKey(id, src) {
+        return id + ':' + src.length + ':' + src.slice(-24);
+    }
+
+    function decodeImage(src) {
+        // Off-main-thread decode where supported; fall back to <img>
+        if (typeof createImageBitmap === 'function' && typeof fetch === 'function') {
+            return fetch(src).then(function(r) { return r.blob(); }).then(function(b) {
+                return createImageBitmap(b);
+            }).catch(function() { return decodeWithImg(src); });
+        }
+        return decodeWithImg(src);
+    }
+    function decodeWithImg(src) {
+        return new Promise(function(resolve, reject) {
+            var im = new Image();
+            im.onload = function() { resolve(im); };
+            im.onerror = reject;
+            im.src = src;
+        });
+    }
+
+    function makeThumb(src) {
+        return decodeImage(src).then(function(bmp) {
+            var c = document.createElement('canvas');
+            c.width = THUMB_W;
+            c.height = THUMB_H;
+            var g = c.getContext('2d');
+            var sw = bmp.width, sh = bmp.height;
+            var s = Math.max(THUMB_W / sw, THUMB_H / sh);       // cover-crop
+            var dw = sw * s, dh = sh * s;
+            if ('filter' in g) g.filter = 'sepia(0.3) saturate(0.85)';
+            g.drawImage(bmp, (THUMB_W - dw) / 2, (THUMB_H - dh) / 2, dw, dh);
+            if ('filter' in g) g.filter = 'none';
+            if (bmp.close) bmp.close();
+            // Bake in the soft oval fade (was a costly CSS mask on every photo)
+            g.globalCompositeOperation = 'destination-in';
+            g.translate(THUMB_W / 2, THUMB_H / 2);
+            g.scale(THUMB_W / 2, THUMB_H / 2);
+            var grad = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+            grad.addColorStop(0.68, 'rgba(0,0,0,1)');
+            grad.addColorStop(1, 'rgba(0,0,0,0)');
+            g.fillStyle = grad;
+            g.fillRect(-1, -1, 2, 2);
+            var url = c.toDataURL('image/webp', 0.82);
+            if (url.indexOf('data:image/webp') !== 0) url = c.toDataURL('image/png');
+            return url;
+        });
+    }
+
+    function pumpThumbs() {
+        if (thumbBusy || !thumbQueue.length) return;
+        thumbBusy = true;
+        var job = thumbQueue.shift();
+        var done = function() {
+            thumbBusy = false;
+            // Yield between thumbnails so scrolling stays smooth
+            setTimeout(pumpThumbs, 16);
+        };
+        if (THUMBS[job.key]) { job.apply(THUMBS[job.key]); done(); return; }
+        makeThumb(job.src).then(function(url) {
+            THUMBS[job.key] = url;
+            job.apply(url);
+        }).catch(function() { /* keep the placeholder icon */ }).then(done);
+    }
+
     // Full-digit ages like the numerals printed along the TV scroll's edge
     function fullYears(ma) {
         var n = Math.round(ma * 1e6);
@@ -227,8 +341,9 @@ var SpecimenryTimeMap = (function() {
         var H = topSpace + bottomSpace;
         var cy = topSpace;
 
-        var counts = {};
-        data.pins.forEach(function(p) { counts[p.segment] = (counts[p.segment] || 0) + 1; });
+        var counts = data.counts;
+        var scale = data.scale;
+        lastSources = {};
 
         var html = '<div class="tm-wrap">';
         html += '<div class="tm-header">' +
@@ -239,7 +354,7 @@ var SpecimenryTimeMap = (function() {
             '</div></div>';
 
         html += '<div class="tm-chips" role="toolbar" aria-label="Jump to period">';
-        SCALE.segments.forEach(function(s) {
+        scale.segments.forEach(function(s) {
             var n = counts[s.name] || 0;
             html += '<button type="button" class="tm-chip' + (n ? '' : ' tm-chip--empty') + '" data-tm-jump="' + Math.round(s.x) + '">' +
                 esc(s.name) + (n ? ' <span>' + n + '</span>' : '') + '</button>';
@@ -249,13 +364,13 @@ var SpecimenryTimeMap = (function() {
         html += '<div class="tm-scroll">';
         html += '<div class="tm-roller tm-roller--left" aria-hidden="true"></div>';
         html += '<div class="tm-viewport" tabindex="0" aria-label="Time map, scroll horizontally">';
-        html += '<div class="tm-parchment" style="width:' + SCALE.width + 'px;height:' + H + 'px;">';
+        html += '<div class="tm-parchment" style="width:' + scale.width + 'px;height:' + H + 'px;">';
 
         // Rose-brown edge bands (the printed border of the TV scroll)
         html += '<div class="tm-edge tm-edge--top"></div><div class="tm-edge tm-edge--bottom"></div>';
 
         // Period columns with faded headers; era globes at the start of each era
-        SCALE.segments.forEach(function(s, i) {
+        scale.segments.forEach(function(s, i) {
             var globe = ERA_GLOBES[s.name] ? globeOval(ERA_GLOBES[s.name]) : '';
             html += '<div class="tm-period tm-era-' + s.era.toLowerCase() + (i % 2 ? ' tm-period--alt' : '') + '" ' +
                 'style="left:' + s.x + 'px;width:' + s.width + 'px;">' +
@@ -267,29 +382,29 @@ var SpecimenryTimeMap = (function() {
         });
 
         // Boundary ages as full numerals in the bottom border
-        SCALE.segments.forEach(function(s) {
+        scale.segments.forEach(function(s) {
             if (!s.start) return;
             html += '<div class="tm-boundary" style="left:' + s.x + 'px;">' + fullYears(s.start) + '</div>';
         });
-        html += '<div class="tm-boundary tm-boundary--end" style="left:' + (SCALE.width - TAIL) + 'px;">' + fullYears(4600) + '</div>';
+        html += '<div class="tm-boundary tm-boundary--end" style="left:' + (scale.width - TAIL) + 'px;">' + fullYears(4600) + '</div>';
 
         // The meandering dark-red time line, with a dotted companion line
         var lineX0 = LEAD - 20;
-        var lineX1 = SCALE.width - TAIL;
-        html += '<svg class="tm-line" style="top:' + (cy - 20) + 'px;" width="' + SCALE.width + '" height="40" aria-hidden="true">' +
+        var lineX1 = scale.width - TAIL;
+        html += '<svg class="tm-line" style="top:' + (cy - 20) + 'px;" width="' + scale.width + '" height="40" aria-hidden="true">' +
             '<path class="tm-line-dots" d="' + wavePath(lineX0, lineX1, 11) + '"/>' +
             '<path class="tm-line-shadow" d="' + wavePath(lineX0, lineX1, 1.2) + '"/>' +
             '<path class="tm-line-red" d="' + wavePath(lineX0, lineX1, 0) + '"/>' +
             '</svg>';
 
         EXTINCTIONS.forEach(function(e) {
-            var ex = xForAge(e.age);
+            var ex = xForAge(e.age, scale);
             html += '<div class="tm-extinction" style="left:' + ex + 'px;top:' + (cy + waveY(ex)).toFixed(1) + 'px;" title="' + esc(e.label) + ' · ' + formatAge(e.age) + '">' +
                 '<span class="tm-extinction-mark">✕</span><span class="tm-extinction-label">' + esc(e.label) + '</span></div>';
         });
 
         html += '<div class="tm-today" style="left:' + (LEAD - 150) + 'px;top:' + (cy - 82) + 'px;">' + SKYLINE_SVG + '<span>Today</span></div>';
-        html += '<div class="tm-origin" style="left:' + (SCALE.width - TAIL + 14) + 'px;top:' + (cy - 38) + 'px;">' +
+        html += '<div class="tm-origin" style="left:' + (scale.width - TAIL + 14) + 'px;top:' + (cy - 38) + 'px;">' +
             globeOval({ era: 'Earth forms', land: '' }) + '<span>Earth forms<br>4.6 Ga</span></div>';
 
         // Specimen pins
@@ -299,9 +414,20 @@ var SpecimenryTimeMap = (function() {
             var offset = (p.side === 'above' ? LINE_GAP : LINE_GAP_BELOW) + p.level * LEVEL;
             var img = (Array.isArray(f.images) && typeof f.images[0] === 'string') ? f.images[0] : '';
             var ageText = (p.approx ? '~' + esc(p.segment === 'Precambrian' ? 'Precambrian' : p.segment) : formatAge(p.age));
-            var face = img
-                ? '<img src="' + esc(img) + '" alt="" loading="lazy">'
-                : '<span class="tm-pin-icon">' + placeholderIcon(f) + '</span>';
+            // Never put the full-size photo in the map: show a cached small
+            // thumbnail, or queue one to be made when the pin scrolls near view.
+            var face;
+            if (img) {
+                var key = thumbKey(f.id, img);
+                if (THUMBS[key]) {
+                    face = '<img src="' + THUMBS[key] + '" alt="">';
+                } else {
+                    lastSources[key] = img;
+                    face = '<span class="tm-pin-icon tm-pin-icon--loading" data-tm-thumb="' + esc(key) + '">' + placeholderIcon(f) + '</span>';
+                }
+            } else {
+                face = '<span class="tm-pin-icon">' + placeholderIcon(f) + '</span>';
+            }
             var label = '<span class="tm-pin-label"><em>' + esc(f.specimen || 'Unnamed') + '</em><small>' + ageText + '</small></span>';
             var posStyle = 'left:' + p.x.toFixed(1) + 'px;' +
                 (p.side === 'above' ? 'bottom:' + (H - cy + offset) + 'px;' : 'top:' + (cy + offset) + 'px;');
@@ -345,6 +471,38 @@ var SpecimenryTimeMap = (function() {
             });
         });
 
+        // Make thumbnails for pins as they come within ~a screen of view
+        var pending = container.querySelectorAll('[data-tm-thumb]');
+        thumbQueue = [];
+        var swap = function(el) {
+            return function(url) {
+                if (!el.isConnected) return;
+                var im = document.createElement('img');
+                im.alt = '';
+                im.src = url;
+                el.replaceWith(im);
+            };
+        };
+        var enqueue = function(el) {
+            var key = el.getAttribute('data-tm-thumb');
+            var src = lastSources[key];
+            if (src) thumbQueue.push({ key: key, src: src, apply: swap(el) });
+        };
+        if (typeof IntersectionObserver === 'function') {
+            var io = new IntersectionObserver(function(entries) {
+                entries.forEach(function(entry) {
+                    if (!entry.isIntersecting) return;
+                    io.unobserve(entry.target);
+                    enqueue(entry.target);
+                });
+                pumpThumbs();
+            }, { root: viewport, rootMargin: '0px 900px' });
+            Array.prototype.forEach.call(pending, function(el) { io.observe(el); });
+        } else {
+            Array.prototype.forEach.call(pending, enqueue);
+            pumpThumbs();
+        }
+
         // Mouse drag rolls the scroll; touch uses native scrolling.
         viewport.addEventListener('pointerdown', function(e) {
             if (e.pointerType !== 'mouse' || e.button !== 0) return;
@@ -366,6 +524,8 @@ var SpecimenryTimeMap = (function() {
     function bindWindowDragOnce() {
         if (windowBound) return;
         windowBound = true;
+        var dragFrame = 0;
+        var dragX = 0;
         window.addEventListener('pointermove', function(e) {
             if (!drag) return;
             var dx = e.clientX - drag.startX;
@@ -373,7 +533,15 @@ var SpecimenryTimeMap = (function() {
                 drag.moved = true;
                 drag.viewport.classList.add('tm-dragging');
             }
-            if (drag.moved) drag.viewport.scrollLeft = drag.startLeft - dx;
+            if (!drag.moved) return;
+            // At most one scroll update per frame (pointermove can fire faster)
+            dragX = dx;
+            if (!dragFrame) {
+                dragFrame = requestAnimationFrame(function() {
+                    dragFrame = 0;
+                    if (drag) drag.viewport.scrollLeft = drag.startLeft - dragX;
+                });
+            }
         });
         window.addEventListener('pointerup', function() {
             if (!drag) return;
@@ -393,6 +561,7 @@ var SpecimenryTimeMap = (function() {
         layout: layout,
         render: render,
         bind: bind,
+        makeThumb: makeThumb,
         formatAge: formatAge
     };
 })();

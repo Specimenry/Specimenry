@@ -274,6 +274,19 @@
         lay.pins.forEach(function(p) { lanes[p.side + p.level] = true; });
         assertEq('timemap spreads same-age pins over lanes', Object.keys(lanes).length, 6);
 
+        // 120 specimens crammed into one period: it widens and pins don't stack
+        var crowd = [];
+        for (var c = 0; c < 120; c++) crowd.push({ id: 'C' + c, specimen: 'Hell Creek ' + c, ageMa: 66.5 + (c % 3) * 0.1 });
+        var big = TM.layout(crowd);
+        var cret = big.scale.segments.filter(function(s) { return s.name === 'Cretaceous'; })[0];
+        var xs = big.pins.map(function(p) { return p.x; }).sort(function(a, b) { return a - b; });
+        var minGap = Infinity;
+        for (var g = 1; g < xs.length; g++) minGap = Math.min(minGap, xs[g] - xs[g - 1]);
+        assert('timemap widens a crowded period', cret.width > 1000);
+        assert('timemap spreads crowded pins apart', minGap >= 16);
+        assert('timemap keeps spread pins inside their period', xs[0] >= cret.x && xs[xs.length - 1] <= cret.x + cret.width);
+        assert('timemap keeps crowded pins within 8 lanes', big.levelsAbove <= 4 && big.levelsBelow <= 4);
+
         assertEq('timemap formats Ma', TM.formatAge(66), '66 Ma');
         assertEq('timemap formats Ga', TM.formatAge(4600), '4.6 Ga');
         var html = TM.render([{ id: 'X', specimen: '<b>T. rex</b>', ageMa: 67 }]);

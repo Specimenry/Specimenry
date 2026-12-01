@@ -11061,7 +11061,8 @@ body.field-outdoor[data-theme="dark"] {
     display: flex;
     align-items: stretch;
     padding: 0 6px;
-    filter: drop-shadow(0 8px 14px rgba(30, 20, 20, 0.28));
+    /* No filter here: a drop-shadow on the scroller re-renders the whole map on
+       every scroll frame. The viewport and rollers carry cheap box-shadows. */
 }
 .tm-roller {
     flex: 0 0 26px;
@@ -11070,6 +11071,7 @@ body.field-outdoor[data-theme="dark"] {
     margin: -14px 0;
     border-radius: 13px / 9px;
     background: linear-gradient(90deg, #b9b6b0 0%, #f2f0ea 22%, #ffffff 42%, #e9e6df 64%, #a9a59d 100%);
+    box-shadow: 0 8px 14px rgba(30, 20, 20, 0.28);
 }
 /* Hollow roll ends */
 .tm-roller::before,
@@ -11095,6 +11097,7 @@ body.field-outdoor[data-theme="dark"] {
     cursor: grab;
     scrollbar-color: var(--tm-edge) var(--tm-paper);
     -webkit-overflow-scrolling: touch;
+    box-shadow: 0 8px 14px rgba(30, 20, 20, 0.28);
 }
 .tm-viewport.tm-dragging {
     cursor: grabbing;
@@ -11106,6 +11109,7 @@ body.field-outdoor[data-theme="dark"] {
 }
 .tm-parchment {
     position: relative;
+    contain: layout paint;
     color: var(--tm-ink);
     background-color: var(--tm-paper);
     /* Mottled print texture + faint globe grid, like the TV scroll's backdrop */
@@ -11350,18 +11354,19 @@ body.field-outdoor[data-theme="dark"] {
     justify-content: center;
     transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
-/* Photo fades into the white oval, as if printed on the scroll */
+/* Photo fades into the white oval, as if printed on the scroll. The fade and
+   sepia are baked into the thumbnail (timemap.js) — no per-image mask/filter. */
 .tm-pin-face img {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    filter: sepia(0.3) saturate(0.85);
-    -webkit-mask-image: radial-gradient(ellipse at center, #000 52%, transparent 74%);
-    mask-image: radial-gradient(ellipse at center, #000 52%, transparent 74%);
 }
 .tm-pin-icon {
     font-size: 1.6rem;
-    filter: sepia(0.5) saturate(0.7);
+    opacity: 0.75;
+}
+.tm-pin-icon--loading {
+    opacity: 0.35;
 }
 .tm-pin--approx .tm-pin-face {
     box-shadow: 0 1px 4px rgba(40, 25, 28, 0.4), 0 0 0 1.5px rgba(58, 44, 43, 0.55);
@@ -11382,7 +11387,9 @@ body.field-outdoor[data-theme="dark"] {
     align-items: center;
     max-width: 100px;
     line-height: 1.15;
-    text-shadow: 0 0 3px var(--tm-paper), 0 0 6px var(--tm-paper);
+    border-radius: 4px;
+    padding: 0 0.2rem;
+    background: rgba(198, 187, 186, 0.78);
 }
 .tm-pin-label em {
     font-family: 'Playfair Display', Georgia, serif;
